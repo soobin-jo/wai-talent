@@ -352,6 +352,26 @@ window.addEventListener('message',e=>{
 });
 window.WAI={receive:receiveFromExtension};
 
+// chrome.storage polling (Extension과 같은 브라우저)
+function pollStorage() {
+  if(typeof chrome==='undefined'||!chrome.storage) return;
+  chrome.storage.local.get(['waiPending','waiPendingTs'], res => {
+    if(!res.waiPending) return;
+    const age = Date.now() - (res.waiPendingTs||0);
+    if(age > 60000) return; // 1분 지난 데이터 무시
+    try {
+      const candidates = JSON.parse(res.waiPending);
+      if(candidates?.length > 0) {
+        receiveFromExtension(candidates);
+        chrome.storage.local.remove(['waiPending','waiPendingTs']);
+      }
+    } catch(e) {}
+  });
+}
+// 페이지 로드 즉시 + 이후 1초마다 확인
+pollStorage();
+setInterval(pollStorage, 1000);
+
 function receiveFromExtension(raw) {
   if(!raw?.length) return;
   const incoming=raw.map((c,i)=>({id:idCounter+i,score:0,avatarColor:randomColor(),avatarEmoji:jobEmoji(c.jobCategories),scoreReason:'필터링 전',...c}));
